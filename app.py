@@ -3,7 +3,7 @@ import json
 import streamlit as st
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
+import plotly.graph_objects as go
 from scipy.optimize import linear_sum_assignment
 
 try:
@@ -60,39 +60,173 @@ DEFAULT_MULTIPLIERS = {
 }
 
 # ==========================================
-# CUSTOM CSS (DESKTOP + MOBILE FRIENDLY)
+# CUSTOM CSS (DESKTOP + MOBILE POLISH)
 # ==========================================
 st.markdown("""
 <style>
+    html, body, [class*="css"] {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
     div[data-testid="metric-container"] {
-        background-color: #F8FAFC;
+        background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
         border: 1px solid #E2E8F0;
-        padding: 12px 14px;
-        border-radius: 10px;
-        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        border-top: 3px solid #2563EB;
+        padding: 13px 16px;
+        border-radius: 12px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    div[data-testid="stMetricLabel"] {
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748B !important;
+    }
+    div[data-testid="stMetricValue"] {
+        font-size: 1.55rem !important;
+        font-weight: 700 !important;
+        color: #0F172A !important;
     }
     .stTabs [data-baseweb="tab-list"] {
-        gap: 16px;
+        gap: 8px;
         overflow-x: auto;
+        border-bottom: 1px solid #E2E8F0;
+        padding-bottom: 2px;
     }
     .stTabs [data-baseweb="tab"] {
-        height: 44px;
+        height: 42px;
         white-space: nowrap;
         background-color: transparent;
-        padding-top: 8px;
+        border-radius: 8px 8px 0 0;
+        padding: 8px 14px;
+        font-weight: 600;
+        color: #64748B;
+    }
+    .stTabs [aria-selected="true"] {
+        color: #0F172A !important;
+    }
+    /* Custom Pitch Card Styling */
+    .tm-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 12px;
+        padding: 12px 14px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        margin-bottom: 8px;
+    }
+    .tm-card-hdr {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
         padding-bottom: 8px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid #F1F5F9;
+    }
+    .tm-card-title {
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+    .tm-card-count {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+    .tm-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 0;
+        border-bottom: 1px dashed #F1F5F9;
+        font-size: 0.86rem;
+        color: #1E293B;
+    }
+    .tm-row:last-of-type {
+        border-bottom: none;
+    }
+    .tm-name {
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding-right: 8px;
+    }
+    .tm-dpp {
+        font-size: 0.66rem;
+        font-weight: 700;
+        color: #475569;
+        background: #F1F5F9;
+        padding: 1px 5px;
+        border-radius: 4px;
+        margin-left: 4px;
+        vertical-align: middle;
+    }
+    .tm-score {
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        font-size: 0.82rem;
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: #F8FAFC;
+        color: #0F172A;
+        border: 1px solid #E2E8F0;
+        flex-shrink: 0;
+    }
+    .tm-score-elite {
+        background: #EFF6FF;
+        color: #1D4ED8;
+        border-color: #BFDBFE;
+    }
+    .tm-card-ftr {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+        padding-top: 7px;
+        border-top: 1px solid #F1F5F9;
+        font-size: 0.75rem;
+        color: #64748B;
+        font-weight: 600;
+    }
+    .tm-bench-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin: 4px 0 12px 0;
+    }
+    .tm-bench-lbl {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-right: 4px;
+    }
+    .tm-bench-chip {
+        font-size: 0.78rem;
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 999px;
+        padding: 3px 10px;
+        color: #334155;
+        font-weight: 500;
     }
     @media (max-width: 768px) {
         .block-container {
-            padding-top: 1.5rem;
+            padding-top: 1.25rem;
             padding-left: 0.75rem;
             padding-right: 0.75rem;
         }
         div[data-testid="metric-container"] {
             padding: 10px 12px;
         }
-        h1 { font-size: 1.6rem !important; }
-        h3 { font-size: 1.15rem !important; }
+        div[data-testid="stMetricValue"] {
+            font-size: 1.3rem !important;
+        }
+        h1 { font-size: 1.55rem !important; }
+        h3 { font-size: 1.12rem !important; }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -399,15 +533,25 @@ def init_projections_from_csv(raw_df: pd.DataFrame, mult_fn) -> pd.DataFrame:
     out["Custom_Lock"] = False
     return out
 
-def sync_roster_with_saved(saved_df: pd.DataFrame, incoming_raw_df: pd.DataFrame, mult_fn):
+def _norm_pos(pos_val) -> str:
+    if pos_val is None or (isinstance(pos_val, float) and np.isnan(pos_val)):
+        return ""
+    parts = [p.strip().upper() for p in str(pos_val).split("/") if p.strip()]
+    return "/".join(parts)
+
+def sync_roster_with_saved(saved_df: pd.DataFrame, incoming_raw_df: pd.DataFrame, mult_fn, update_positions: bool = True):
     """
-    Preserves ALL saved projections (Proj_Y1..Y4) and positions for existing players.
-    ONLY updates team list ('owner') plus AFL club/age metadata.
+    Preserves ALL saved projections (Proj_Y1..Y4) for existing players.
+    Updates team list ('owner'), AFL club/age metadata, and optionally positions/DPPs.
     Brand-new players (e.g. newly drafted rookies) get auto-projected from sliders.
     """
     incoming_df = make_player_ids(incoming_raw_df)
     incoming_df["owner"] = incoming_df["owner"].fillna("Free Agent").astype(str).str.strip()
-    incoming_df["position"] = incoming_df["position"].fillna("MID").astype(str).str.strip()
+    has_pos_col = "position" in incoming_df.columns
+    if has_pos_col:
+        incoming_df["position"] = incoming_df["position"].fillna("").astype(str).apply(_norm_pos)
+    else:
+        incoming_df["position"] = ""
     incoming_df["age"] = pd.to_numeric(incoming_df["age"], errors="coerce").fillna(18).astype(int)
     incoming_df["projAvg"] = pd.to_numeric(incoming_df["projAvg"], errors="coerce").fillna(0.0)
 
@@ -419,16 +563,18 @@ def sync_roster_with_saved(saved_df: pd.DataFrame, incoming_raw_df: pd.DataFrame
         if plain_counts[str(row["name"]).strip()] == 1
     }
 
-    trades, fa_signings, delistings, new_players, removed_players = [], [], [], [], []
+    trades, fa_signings, delistings, position_changes, new_players, removed_players = [], [], [], [], [], []
     matched_saved_ids = set()
     synced_rows = []
     moved_player_ids = set()
+    pos_changed_map = {}
 
     for _, inc_row in incoming_df.iterrows():
         pid = inc_row["player_id"]
         pname = str(inc_row["name"]).strip()
         pteam = str(inc_row["team"]).strip().upper()
         new_owner = str(inc_row["owner"]).strip()
+        new_pos = str(inc_row["position"]).strip()
 
         match_id = None
         if pid in saved_by_id:
@@ -442,6 +588,7 @@ def sync_roster_with_saved(saved_df: pd.DataFrame, incoming_raw_df: pd.DataFrame
             matched_saved_ids.add(match_id)
             old = saved_by_id[match_id]
             old_owner = str(old["owner"]).strip()
+            old_pos = _norm_pos(old.get("position", ""))
 
             if old_owner != new_owner:
                 moved_player_ids.add(pid)
@@ -460,6 +607,14 @@ def sync_roster_with_saved(saved_df: pd.DataFrame, incoming_raw_df: pd.DataFrame
             merged["team"] = pteam
             merged["age"] = int(inc_row["age"])
             merged["projAvg"] = float(inc_row["projAvg"])
+
+            if update_positions and has_pos_col and new_pos and new_pos != old_pos:
+                merged["position"] = new_pos
+                pos_changed_map[pid] = new_pos
+                pos_changed_map[match_id] = new_pos
+                owner_tag = f" ({new_owner})" if new_owner != "Free Agent" else " (FA)"
+                position_changes.append(f"{pid}{owner_tag}: {old_pos or 'N/A'} ➔ {new_pos}")
+
             synced_rows.append(merged)
         else:
             base = float(inc_row["projAvg"])
@@ -473,7 +628,7 @@ def sync_roster_with_saved(saved_df: pd.DataFrame, incoming_raw_df: pd.DataFrame
                 "player_id": pid,
                 "name": pname,
                 "team": pteam,
-                "position": str(inc_row["position"]).strip(),
+                "position": new_pos if new_pos else "MID",
                 "owner": new_owner,
                 "age": age,
                 "projAvg": base,
@@ -495,9 +650,11 @@ def sync_roster_with_saved(saved_df: pd.DataFrame, incoming_raw_df: pd.DataFrame
         "trades": trades,
         "fa_signings": fa_signings,
         "delistings": delistings,
+        "position_changes": position_changes,
         "new_players": new_players,
         "removed_players": removed_players,
         "moved_ids": moved_player_ids,
+        "pos_changed_map": pos_changed_map,
     }
     return synced_df, changelog
 
@@ -559,19 +716,759 @@ if "last_sync_log" not in st.session_state:
     st.session_state["last_sync_log"] = None
 
 # ==========================================
-# SLEEK CHART THEME ENGINE
+# INTERACTIVE PLOTLY VISUALIZATION ENGINE
 # ==========================================
-def setup_sleek_plot(figsize=(9.5, 5.2)):
-    fig, ax = plt.subplots(figsize=figsize, facecolor="#FFFFFF")
-    ax.set_facecolor("#FFFFFF")
-    for spine in ["top", "right"]:
-        ax.spines[spine].set_visible(False)
-    for spine in ["left", "bottom"]:
-        ax.spines[spine].set_color("#CBD5E1")
-        ax.spines[spine].set_linewidth(1.2)
-    ax.tick_params(colors="#64748B", labelsize=9)
-    ax.grid(True, linestyle="--", color="#E2E8F0", alpha=0.8, zorder=0)
-    return fig, ax
+FONT_STACK = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+
+PLOTLY_CONFIG = {
+    "displayModeBar": "hover",
+    "displaylogo": False,
+    "scrollZoom": False,
+    "responsive": True,
+    "modeBarButtonsToRemove": [
+        "select2d", "lasso2d", "zoomIn2d", "zoomOut2d", "autoScale2d", "pan2d"
+    ],
+    "toImageButtonOptions": {"format": "png", "scale": 2, "filename": "tankmania_chart"},
+}
+
+PLOTLY_STATIC_CONFIG = {
+    "displayModeBar": False,
+    "displaylogo": False,
+    "scrollZoom": False,
+    "responsive": True,
+}
+
+CURATED_PALETTE = [
+    "#2563EB",  # Royal Blue
+    "#059669",  # Emerald
+    "#D97706",  # Amber
+    "#DC2626",  # Rose Red
+    "#7C3AED",  # Violet
+    "#0891B2",  # Cyan
+    "#DB2777",  # Pink
+    "#4F46E5",  # Indigo
+]
+
+QUADRANT_STYLES = {
+    "Youth Powerhouses": {"color": "#059669", "fill": "rgba(16, 185, 129, 0.055)", "text": "rgba(5, 150, 105, 0.85)"},
+    "Win-Now Veterans":  {"color": "#D97706", "fill": "rgba(245, 158, 11, 0.055)", "text": "rgba(217, 119, 6, 0.85)"},
+    "Rebuilding Squads": {"color": "#6366F1", "fill": "rgba(99, 102, 241, 0.055)", "text": "rgba(79, 70, 229, 0.85)"},
+    "Aging Concerns":    {"color": "#DC2626", "fill": "rgba(239, 68, 68, 0.055)",  "text": "rgba(220, 38, 38, 0.85)"},
+}
+
+def _hex_to_rgba(hex_color: str, alpha: float) -> str:
+    h = hex_color.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+def _apply_base_layout(fig: go.Figure, title: str, subtitle: str = "", height: int = 470,
+                       x_title: str = "", y_title: str = "", margin: dict = None) -> go.Figure:
+    title_html = f"<b>{title}</b>"
+    if subtitle:
+        title_html += f"<br><span style='font-size:12px; color:#64748B; font-weight:400;'>{subtitle}</span>"
+
+    default_margin = dict(l=56, r=28, t=72 if subtitle else 54, b=52)
+    if margin:
+        default_margin.update(margin)
+
+    fig.update_layout(
+        title=dict(text=title_html, x=0.01, xanchor="left", y=0.97, font=dict(size=17, color="#0F172A", family=FONT_STACK)),
+        font=dict(family=FONT_STACK, size=12, color="#334155"),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        height=height,
+        margin=default_margin,
+        hoverlabel=dict(
+            bgcolor="#0F172A",
+            bordercolor="#334155",
+            font=dict(family=FONT_STACK, size=12, color="#F8FAFC"),
+            align="left",
+        ),
+        xaxis=dict(
+            title=dict(text=x_title, font=dict(size=12, color="#475569")),
+            showgrid=True,
+            gridcolor="#F1F5F9",
+            gridwidth=1,
+            zeroline=False,
+            linecolor="#E2E8F0",
+            linewidth=1,
+            tickfont=dict(size=11, color="#64748B"),
+        ),
+        yaxis=dict(
+            title=dict(text=y_title, font=dict(size=12, color="#475569")),
+            showgrid=True,
+            gridcolor="#F1F5F9",
+            gridwidth=1,
+            zeroline=False,
+            linecolor="#E2E8F0",
+            linewidth=1,
+            tickfont=dict(size=11, color="#64748B"),
+        ),
+    )
+    return fig
+
+def _smart_label_positions(xs, ys):
+    """Assigns non-overlapping Plotly textposition values for clustered scatter points."""
+    n = len(xs)
+    if n == 0:
+        return []
+    xs_arr = np.array(xs, dtype=float)
+    ys_arr = np.array(ys, dtype=float)
+    xr = max(xs_arr.max() - xs_arr.min(), 1e-6)
+    yr = max(ys_arr.max() - ys_arr.min(), 1e-6)
+    xn = (xs_arr - xs_arr.min()) / xr
+    yn = (ys_arr - ys_arr.min()) / yr
+
+    candidates = [
+        ("top center",    (0.0,  0.09)),
+        ("bottom center", (0.0, -0.09)),
+        ("middle right",  (0.11, 0.0)),
+        ("middle left",  (-0.11, 0.0)),
+        ("top right",     (0.09, 0.07)),
+        ("top left",     (-0.09, 0.07)),
+        ("bottom right",  (0.09,-0.07)),
+        ("bottom left",  (-0.09,-0.07)),
+    ]
+
+    placed_labels = []
+    positions = []
+    for i in range(n):
+        best_pos = "top center"
+        best_score = -1e9
+        for pos_name, (dx, dy) in candidates:
+            lx, ly = xn[i] + dx, yn[i] + dy
+            # Keep labels inside plot bounds
+            edge_pen = 0.0
+            if lx < 0.04 or lx > 0.96:
+                edge_pen -= 0.6
+            if ly < 0.05 or ly > 0.96:
+                edge_pen -= 0.6
+            # Distance to all other dots
+            d_pts = min(
+                (np.hypot(lx - xn[j], ly - yn[j]) for j in range(n) if j != i),
+                default=1.0,
+            )
+            # Distance to previously placed labels
+            d_lbl = min(
+                (np.hypot((lx - px) * 0.85, (ly - py) * 1.35) for px, py in placed_labels),
+                default=1.0,
+            )
+            # Slight natural preference for top/bottom center when clearance is equal
+            pref = 0.02 if pos_name == "top center" else (0.01 if pos_name == "bottom center" else 0.0)
+            score = min(d_pts, d_lbl) + edge_pen + pref
+            if score > best_score:
+                best_score = score
+                best_pos = pos_name
+                best_xy = (lx, ly)
+        placed_labels.append(best_xy)
+        positions.append(best_pos)
+    return positions
+
+def _add_quadrant_backdrop(fig: go.Figure, x_min: float, x_max: float, y_min: float, y_max: float,
+                           x_mean: float, y_mean: float):
+    """Adds soft pastel quadrant shading, mean crosshairs, and corner watermark badges."""
+    quads = [
+        (x_min, x_mean, y_mean, y_max, "Youth Powerhouses"),
+        (x_mean, x_max, y_mean, y_max, "Win-Now Veterans"),
+        (x_min, x_mean, y_min, y_mean, "Rebuilding Squads"),
+        (x_mean, x_max, y_min, y_mean, "Aging Concerns"),
+    ]
+    for x0, x1, y0, y1, qname in quads:
+        fig.add_shape(
+            type="rect", x0=x0, x1=x1, y0=y0, y1=y1,
+            fillcolor=QUADRANT_STYLES[qname]["fill"],
+            line=dict(width=0),
+            layer="below",
+        )
+
+    # Mean crosshairs
+    fig.add_vline(x=x_mean, line=dict(color="#94A3B8", width=1.2, dash="dot"), layer="below")
+    fig.add_hline(y=y_mean, line=dict(color="#94A3B8", width=1.2, dash="dot"), layer="below")
+
+    # Subtle mean reference labels
+    fig.add_annotation(
+        x=x_mean, y=1.0, yref="paper", yshift=-6, xshift=4,
+        text=f"Avg {x_mean:.1f} yrs", showarrow=False, xanchor="left", yanchor="top",
+        font=dict(size=10, color="#64748B"), bgcolor="rgba(255,255,255,0.8)",
+    )
+    fig.add_annotation(
+        x=1.0, xref="paper", y=y_mean, xshift=-4, yshift=6,
+        text=f"Avg {y_mean:,.0f} pts", showarrow=False, xanchor="right", yanchor="bottom",
+        font=dict(size=10, color="#64748B"), bgcolor="rgba(255,255,255,0.8)",
+    )
+
+    # Corner quadrant labels (paper coordinates never collide with axes)
+    corners = [
+        (0.015, 0.975, "left",  "top",    "Youth Powerhouses"),
+        (0.985, 0.975, "right", "top",    "Win-Now Veterans"),
+        (0.015, 0.025, "left",  "bottom", "Rebuilding Squads"),
+        (0.985, 0.025, "right", "bottom", "Aging Concerns"),
+    ]
+    for px, py, xa, ya, qname in corners:
+        fig.add_annotation(
+            x=px, y=py, xref="paper", yref="paper",
+            xanchor=xa, yanchor=ya, showarrow=False,
+            text=f"<b>{qname.upper()}</b>",
+            font=dict(size=10, color=QUADRANT_STYLES[qname]["text"], family=FONT_STACK),
+        )
+
+def build_contention_matrix_fig(res_df: pd.DataFrame, year_idx: int, focus_team: str = "PittsBURGE Steelers") -> go.Figure:
+    age_col = f"Y{year_idx}_Age"
+    score_col = f"Y{year_idx}_Score"
+    rank_col = f"Y{year_idx}_Rank"
+
+    x_vals = res_df[age_col].astype(float)
+    y_vals = res_df[score_col].astype(float)
+    x_mean, y_mean = float(x_vals.mean()), float(y_vals.mean())
+
+    x_span = max(float(x_vals.max() - x_vals.min()), 1.5)
+    y_span = max(float(y_vals.max() - y_vals.min()), 100.0)
+    x_min, x_max = float(x_vals.min()) - x_span * 0.14, float(x_vals.max()) + x_span * 0.16
+    y_min, y_max = float(y_vals.min()) - y_span * 0.16, float(y_vals.max()) + y_span * 0.16
+
+    fig = go.Figure()
+    _add_quadrant_backdrop(fig, x_min, x_max, y_min, y_max, x_mean, y_mean)
+
+    df_plot = res_df.copy().reset_index(drop=True)
+    quads = []
+    colors = []
+    for _, r in df_plot.iterrows():
+        ax_v, ay_v = float(r[age_col]), float(r[score_col])
+        if ax_v <= x_mean and ay_v >= y_mean:
+            q = "Youth Powerhouses"
+        elif ax_v > x_mean and ay_v >= y_mean:
+            q = "Win-Now Veterans"
+        elif ax_v <= x_mean and ay_v < y_mean:
+            q = "Rebuilding Squads"
+        else:
+            q = "Aging Concerns"
+        quads.append(q)
+        colors.append(QUADRANT_STYLES[q]["color"])
+
+    df_plot["Quadrant"] = quads
+    df_plot["Color"] = colors
+    text_pos_all = _smart_label_positions(df_plot[age_col].tolist(), df_plot[score_col].tolist())
+    df_plot["TextPos"] = text_pos_all
+
+    # Non-focus clubs
+    others = df_plot[df_plot["Team"] != focus_team]
+    if not others.empty:
+        fig.add_trace(go.Scatter(
+            x=others[age_col],
+            y=others[score_col],
+            mode="markers+text",
+            text=others["Team"],
+            textposition=others["TextPos"].tolist(),
+            textfont=dict(size=10.5, color="#334155", family=FONT_STACK),
+            marker=dict(
+                size=14,
+                color=others["Color"].tolist(),
+                line=dict(width=2, color="#FFFFFF"),
+                opacity=0.92,
+            ),
+            customdata=np.stack([
+                others["Team"], others["Quadrant"], others[rank_col],
+                others["Total_TV"], others[score_col] - y_mean
+            ], axis=-1),
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                "<span style='color:#94A3B8;'>%{customdata[1]}</span><br><br>"
+                "Best 18 Score: <b>%{y:,.1f} pts</b> (%{customdata[4]:+.1f} vs avg)<br>"
+                "Projected Rank: <b>#%{customdata[2]}</b><br>"
+                "Core Age: <b>%{x:.1f} yrs</b><br>"
+                "Total Asset TV: <b>%{customdata[3]:.1f}</b>"
+                "<extra></extra>"
+            ),
+            showlegend=False,
+        ))
+
+    # Focus club highlight (halo + crisp bold dot & label)
+    focus = df_plot[df_plot["Team"] == focus_team]
+    if not focus.empty:
+        fr = focus.iloc[0]
+        fig.add_trace(go.Scatter(
+            x=[fr[age_col]], y=[fr[score_col]],
+            mode="markers",
+            marker=dict(size=26, color="rgba(37, 99, 235, 0.16)", line=dict(width=1.5, color="rgba(37, 99, 235, 0.45)")),
+            hoverinfo="skip",
+            showlegend=False,
+        ))
+        fig.add_trace(go.Scatter(
+            x=[fr[age_col]], y=[fr[score_col]],
+            mode="markers+text",
+            text=[f"<b>{fr['Team']}</b>"],
+            textposition=[fr["TextPos"]],
+            textfont=dict(size=11.5, color="#1D4ED8", family=FONT_STACK),
+            marker=dict(size=16, color="#2563EB", line=dict(width=2.5, color="#FFFFFF")),
+            customdata=[[fr["Team"], fr["Quadrant"], fr[rank_col], fr["Total_TV"], float(fr[score_col]) - y_mean]],
+            hovertemplate=(
+                "<b>%{customdata[0]}</b> ★<br>"
+                "<span style='color:#93C5FD;'>%{customdata[1]}</span><br><br>"
+                "Best 18 Score: <b>%{y:,.1f} pts</b> (%{customdata[4]:+.1f} vs avg)<br>"
+                "Projected Rank: <b>#%{customdata[2]}</b><br>"
+                "Core Age: <b>%{x:.1f} yrs</b><br>"
+                "Total Asset TV: <b>%{customdata[3]:.1f}</b>"
+                "<extra></extra>"
+            ),
+            showlegend=False,
+        ))
+
+    _apply_base_layout(
+        fig,
+        title=f"Year {year_idx} Contention Matrix",
+        subtitle="Starting 18 projected output vs. core age — hover or tap any club for breakdown",
+        height=510,
+        x_title=f"Average Core Age (Year {year_idx})",
+        y_title="Projected Best 18 Score",
+    )
+    fig.update_xaxes(range=[x_min, x_max], ticksuffix="y")
+    fig.update_yaxes(range=[y_min, y_max], tickformat=",d")
+    return fig
+
+def build_migration_matrix_fig(res_df: pd.DataFrame, hl_teams: list) -> go.Figure:
+    all_x = pd.concat([res_df["Y1_Age"], res_df["Y4_Age"]]).astype(float)
+    all_y = pd.concat([res_df["Y1_Score"], res_df["Y4_Score"]]).astype(float)
+    x_mean, y_mean = float(res_df["Y1_Age"].mean()), float(res_df["Y1_Score"].mean())
+
+    x_span = max(float(all_x.max() - all_x.min()), 2.0)
+    y_span = max(float(all_y.max() - all_y.min()), 120.0)
+    x_min, x_max = float(all_x.min()) - x_span * 0.12, float(all_x.max()) + x_span * 0.15
+    y_min, y_max = float(all_y.min()) - y_span * 0.14, float(all_y.max()) + y_span * 0.14
+
+    fig = go.Figure()
+    _add_quadrant_backdrop(fig, x_min, x_max, y_min, y_max, x_mean, y_mean)
+
+    # Draw non-highlighted clubs first as subtle hoverable ghost trails
+    ghost_x, ghost_y = [], []
+    ghost_end_rows = []
+    hl_rows = []
+
+    for _, row in res_df.iterrows():
+        t = row["Team"]
+        is_hl = (t in hl_teams) or (len(hl_teams) == 0)
+        if is_hl:
+            hl_rows.append(row)
+        else:
+            ghost_x.extend([float(row["Y1_Age"]), float(row["Y4_Age"]), None])
+            ghost_y.extend([float(row["Y1_Score"]), float(row["Y4_Score"]), None])
+            ghost_end_rows.append(row)
+
+    if ghost_x:
+        fig.add_trace(go.Scatter(
+            x=ghost_x, y=ghost_y, mode="lines",
+            line=dict(color="rgba(148, 163, 184, 0.28)", width=1.4),
+            hoverinfo="skip", showlegend=False,
+        ))
+        g_df = pd.DataFrame(ghost_end_rows)
+        fig.add_trace(go.Scatter(
+            x=g_df["Y4_Age"], y=g_df["Y4_Score"], mode="markers",
+            marker=dict(size=7, color="rgba(148, 163, 184, 0.45)", line=dict(width=1, color="#FFFFFF")),
+            customdata=np.stack([
+                g_df["Team"], g_df["Y1_Score"], g_df["Y4_Score"],
+                g_df["Y4_Score"] - g_df["Y1_Score"], g_df["Y1_Rank"], g_df["Y4_Rank"],
+                g_df["Y1_Age"], g_df["Y4_Age"]
+            ], axis=-1),
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                "Score: %{customdata[1]:,.1f} ➔ <b>%{customdata[2]:,.1f}</b> (%{customdata[3]:+.1f})<br>"
+                "Rank: #%{customdata[4]} ➔ <b>#%{customdata[5]}</b><br>"
+                "Age: %{customdata[6]:.1f} ➔ %{customdata[7]:.1f} yrs"
+                "<extra></extra>"
+            ),
+            showlegend=False,
+        ))
+
+    # Smart positions for highlighted Y4 end labels
+    hl_end_pos = _smart_label_positions(
+        [float(r["Y4_Age"]) for r in hl_rows],
+        [float(r["Y4_Score"]) for r in hl_rows],
+    )
+
+    for idx_h, row in enumerate(hl_rows):
+        color = CURATED_PALETTE[idx_h % len(CURATED_PALETTE)]
+        t = row["Team"]
+        x1, y1 = float(row["Y1_Age"]), float(row["Y1_Score"])
+        x4, y4 = float(row["Y4_Age"]), float(row["Y4_Score"])
+        d_score = y4 - y1
+        d_age = x4 - x1
+        r1, r4 = int(row["Y1_Rank"]), int(row["Y4_Rank"])
+
+        # Crisp vector arrow from Y1 to Y4
+        fig.add_annotation(
+            x=x4, y=y4, ax=x1, ay=y1,
+            xref="x", yref="y", axref="x", ayref="y",
+            showarrow=True, arrowhead=2, arrowsize=1.15, arrowwidth=2.6,
+            arrowcolor=color, standoff=8, startstandoff=6,
+        )
+
+        # Y1 open circle marker
+        fig.add_trace(go.Scatter(
+            x=[x1], y=[y1], mode="markers",
+            marker=dict(size=10, color="#FFFFFF", line=dict(width=2.5, color=color)),
+            hovertemplate=(
+                f"<b>{t} — Year 1</b><br>"
+                f"Score: <b>{y1:,.1f} pts</b> (#{r1})<br>"
+                f"Core Age: <b>{x1:.1f} yrs</b>"
+                "<extra></extra>"
+            ),
+            showlegend=False,
+        ))
+
+        # Y4 solid marker + crisp label
+        fig.add_trace(go.Scatter(
+            x=[x4], y=[y4], mode="markers+text",
+            text=[f"<b>{t}</b>"],
+            textposition=[hl_end_pos[idx_h]],
+            textfont=dict(size=11, color=color, family=FONT_STACK),
+            marker=dict(size=14, color=color, symbol="diamond", line=dict(width=2, color="#FFFFFF")),
+            hovertemplate=(
+                f"<b>{t} — Year 4</b><br>"
+                f"Score: {y1:,.1f} ➔ <b>{y4:,.1f} pts</b> (<b>{d_score:+.1f}</b>)<br>"
+                f"Rank: #{r1} ➔ <b>#{r4}</b><br>"
+                f"Core Age: {x1:.1f} ➔ <b>{x4:.1f} yrs</b> ({d_age:+.1f})"
+                "<extra></extra>"
+            ),
+            showlegend=False,
+        ))
+
+    # Clean legend entries for Start (circle) vs Finish (diamond)
+    fig.add_trace(go.Scatter(
+        x=[None], y=[None], mode="markers", name="Year 1 Start",
+        marker=dict(size=9, color="#FFFFFF", line=dict(width=2.2, color="#475569")),
+    ))
+    fig.add_trace(go.Scatter(
+        x=[None], y=[None], mode="markers", name="Year 4 Projected",
+        marker=dict(size=11, color="#475569", symbol="diamond", line=dict(width=1.5, color="#FFFFFF")),
+    ))
+
+    _apply_base_layout(
+        fig,
+        title="Championship Window Migration (Year 1 ➔ Year 4)",
+        subtitle="Open ring = Year 1 start · Diamond = Year 4 destination · Crosshairs anchored to Year 1 league averages",
+        height=520,
+        x_title="Average Core Age (Starting 18)",
+        y_title="Projected Best 18 Score",
+    )
+    fig.update_layout(
+        legend=dict(
+            orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1.0,
+            bgcolor="rgba(255,255,255,0.85)", font=dict(size=11, color="#475569"),
+        )
+    )
+    fig.update_xaxes(range=[x_min, x_max], ticksuffix="y")
+    fig.update_yaxes(range=[y_min, y_max], tickformat=",d")
+    return fig
+
+def build_trajectory_fig(res_df: pd.DataFrame, spotlight_teams: list) -> go.Figure:
+    years = ["Year 1", "Year 2", "Year 3", "Year 4"]
+    fig = go.Figure()
+
+    # Background league envelope (non-spotlight clubs in clean muted grey)
+    for _, row in res_df.iterrows():
+        t = row["Team"]
+        if t in spotlight_teams:
+            continue
+        scores = [float(row[f"Y{y}_Score"]) for y in range(1, 5)]
+        ranks = [int(row[f"Y{y}_Rank"]) for y in range(1, 5)]
+        fig.add_trace(go.Scatter(
+            x=years, y=scores, mode="lines+markers",
+            name=t,
+            line=dict(color="rgba(148, 163, 184, 0.30)", width=1.5, shape="spline", smoothing=0.5),
+            marker=dict(size=4, color="rgba(148, 163, 184, 0.45)"),
+            customdata=np.stack([[t]*4, ranks], axis=-1),
+            hovertemplate="<b>%{customdata[0]}</b> (%{x})<br>Score: <b>%{y:,.1f} pts</b> · Rank #%{customdata[1]}<extra></extra>",
+            showlegend=False,
+        ))
+
+    # Spotlight clubs with crisp curves & markers
+    spot_df = res_df[res_df["Team"].isin(spotlight_teams)].copy()
+    spot_df = spot_df.sort_values("Y4_Score", ascending=False)
+
+    # Calculate non-overlapping right-side annotation y-offsets
+    all_scores = res_df[["Y1_Score", "Y2_Score", "Y3_Score", "Y4_Score"]].values.flatten()
+    y_min_val, y_max_val = float(all_scores.min()), float(all_scores.max())
+    y_span = max(y_max_val - y_min_val, 100.0)
+    min_gap = y_span * 0.055
+
+    placed_y4 = []
+    for idx_s, (_, row) in enumerate(spot_df.iterrows()):
+        t = row["Team"]
+        color = "#2563EB" if t == "PittsBURGE Steelers" else CURATED_PALETTE[(idx_s + 1) % len(CURATED_PALETTE)]
+        scores = [float(row[f"Y{y}_Score"]) for y in range(1, 5)]
+        ranks = [int(row[f"Y{y}_Rank"]) for y in range(1, 5)]
+        lw = 3.4 if t == "PittsBURGE Steelers" else 2.6
+
+        fig.add_trace(go.Scatter(
+            x=years, y=scores, mode="lines+markers",
+            name=t,
+            line=dict(color=color, width=lw, shape="spline", smoothing=0.5),
+            marker=dict(size=9, color=color, line=dict(width=2, color="#FFFFFF")),
+            customdata=np.stack([[t]*4, ranks], axis=-1),
+            hovertemplate="<b>%{customdata[0]}</b> (%{x})<br>Best 18: <b>%{y:,.1f} pts</b><br>Rank: <b>#%{customdata[1]}</b><extra></extra>",
+        ))
+
+        # Direct end-of-line label on right edge
+        label_y = scores[-1]
+        for prev_y in placed_y4:
+            if abs(label_y - prev_y) < min_gap:
+                label_y = prev_y - min_gap
+        placed_y4.append(label_y)
+
+        short_name = t if len(t) <= 19 else t[:18] + "…"
+        fig.add_annotation(
+            x=3.04, y=label_y, xref="x", yref="y",
+            text=f"<b>{short_name}</b> <span style='color:#64748B;'>{scores[-1]:,.0f}</span>",
+            showarrow=False, xanchor="left", yanchor="middle",
+            font=dict(size=11, color=color, family=FONT_STACK),
+        )
+
+    _apply_base_layout(
+        fig,
+        title="4-Year Best 18 Score Trajectory",
+        subtitle="Spotlighted clubs shown in color against the full 14-team league envelope",
+        height=490,
+        x_title="",
+        y_title="Projected Best 18 Score",
+        margin=dict(l=58, r=175, t=72, b=44),
+    )
+    fig.update_layout(
+        legend=dict(
+            orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1.0,
+            bgcolor="rgba(255,255,255,0.85)", font=dict(size=11, color="#334155"),
+        )
+    )
+    fig.update_xaxes(range=[-0.12, 3.15], showgrid=False)
+    fig.update_yaxes(range=[y_min_val - y_span * 0.10, y_max_val + y_span * 0.10], tickformat=",d")
+    return fig
+
+def build_positional_strength_fig(starters_df: pd.DataFrame, baseline_lineups: dict,
+                                  selected_team: str, year_num: int) -> go.Figure:
+    """Horizontal bar comparison of selected team's DEF/MID/RUC/FWD output vs 14-team league average."""
+    score_col = f"Proj_Y{year_num}"
+    pos_order = ["FWD", "RUC", "MID", "DEF"]
+    pos_labels = {"DEF": "Defenders (5)", "MID": "Midfielders (7)", "RUC": "Ruck (1)", "FWD": "Forwards (5)"}
+    pos_colors = {"DEF": "#2563EB", "MID": "#059669", "RUC": "#7C3AED", "FWD": "#DC2626"}
+
+    # Compute league averages per line for this year
+    league_pos_totals = {p: [] for p in pos_order}
+    for club, l_map in baseline_lineups.items():
+        st_rows = [r for r in l_map[year_num] if r["Starter"]]
+        for p in pos_order:
+            league_pos_totals[p].append(sum(float(r[score_col]) for r in st_rows if r["Starter_Pos"] == p))
+
+    team_vals, avg_vals, deltas, y_lbls, bar_cols, text_lbls = [], [], [], [], [], []
+    for p in pos_order:
+        t_val = float(starters_df[starters_df["Starter_Pos"] == p][score_col].sum())
+        l_avg = float(np.mean(league_pos_totals[p])) if league_pos_totals[p] else 0.0
+        diff = t_val - l_avg
+        team_vals.append(t_val)
+        avg_vals.append(l_avg)
+        deltas.append(diff)
+        y_lbls.append(pos_labels[p])
+        bar_cols.append(pos_colors[p])
+        d_col = "#059669" if diff >= 0 else "#DC2626"
+        text_lbls.append(f"<b>{t_val:.1f}</b> <span style='color:{d_col};'>({diff:+.1f})</span>")
+
+    fig = go.Figure()
+    # League average subtle backdrop bars
+    fig.add_trace(go.Bar(
+        y=y_lbls, x=avg_vals, orientation="h", name="League Avg",
+        marker=dict(color="#E2E8F0", line=dict(width=0)),
+        width=0.58,
+        hovertemplate="<b>%{y}</b><br>League Average: <b>%{x:.1f} pts</b><extra></extra>",
+    ))
+    # Team actual bars overlaid cleanly
+    fig.add_trace(go.Bar(
+        y=y_lbls, x=team_vals, orientation="h", name=selected_team,
+        marker=dict(color=bar_cols, opacity=0.92, line=dict(width=0)),
+        width=0.34,
+        text=text_lbls,
+        textposition="outside",
+        textfont=dict(size=11.5, color="#0F172A", family=FONT_STACK),
+        customdata=np.stack([avg_vals, deltas], axis=-1),
+        hovertemplate=(
+            "<b>%{y}</b><br>"
+            f"{selected_team}: <b>%{{x:.1f}} pts</b><br>"
+            "League Avg: %{customdata[0]:.1f} pts<br>"
+            "Edge: <b>%{customdata[1]:+.1f} pts</b>"
+            "<extra></extra>"
+        ),
+    ))
+
+    max_x = max(max(team_vals + avg_vals, default=100.0) * 1.24, 120.0)
+    _apply_base_layout(
+        fig,
+        title=f"Line Strength vs. League Average (Year {year_num})",
+        subtitle="Colored bar = selected squad · Grey bar = 14-team average · Parentheses = net edge",
+        height=275,
+        x_title="Projected Line Points",
+        y_title="",
+        margin=dict(l=112, r=36, t=64, b=40),
+    )
+    fig.update_layout(
+        barmode="overlay",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0, font=dict(size=11)),
+    )
+    fig.update_xaxes(range=[0, max_x])
+    fig.update_yaxes(showgrid=False)
+    return fig
+
+def build_trade_sim_fig(res_df: pd.DataFrame, after_res_df: pd.DataFrame,
+                        involved_clubs: list, club_colors: dict) -> go.Figure:
+    years_lbl = ["Year 1", "Year 2", "Year 3", "Year 4"]
+    fig = go.Figure()
+
+    for club in involved_clubs:
+        col_hex = club_colors[club]
+        b_r = res_df[res_df["Team"] == club].iloc[0]
+        a_r = after_res_df[after_res_df["Team"] == club].iloc[0]
+        b_vals = [float(b_r[f"Y{y}_Score"]) for y in range(1, 5)]
+        a_vals = [float(a_r[f"Y{y}_Score"]) for y in range(1, 5)]
+        deltas = [a - b for a, b in zip(a_vals, b_vals)]
+        b_ranks = [int(b_r[f"Y{y}_Rank"]) for y in range(1, 5)]
+        a_ranks = [int(a_r[f"Y{y}_Rank"]) for y in range(1, 5)]
+
+        # Subtle shaded ribbon between Before & After
+        fig.add_trace(go.Scatter(
+            x=years_lbl + years_lbl[::-1],
+            y=a_vals + b_vals[::-1],
+            fill="toself",
+            fillcolor=_hex_to_rgba(col_hex, 0.08),
+            line=dict(width=0),
+            hoverinfo="skip",
+            showlegend=False,
+        ))
+        # Before curve (dashed, muted)
+        fig.add_trace(go.Scatter(
+            x=years_lbl, y=b_vals, mode="lines+markers",
+            name=f"{club} (Before)",
+            line=dict(color=_hex_to_rgba(col_hex, 0.48), width=2.0, dash="dash", shape="spline", smoothing=0.4),
+            marker=dict(size=7, color="#FFFFFF", line=dict(width=2, color=_hex_to_rgba(col_hex, 0.65))),
+            customdata=np.stack([[club]*4, b_ranks], axis=-1),
+            hovertemplate="<b>%{customdata[0]} — Before (%{x})</b><br>Score: <b>%{y:,.1f} pts</b> (#%{customdata[1]})<extra></extra>",
+        ))
+        # After curve (bold solid)
+        fig.add_trace(go.Scatter(
+            x=years_lbl, y=a_vals, mode="lines+markers",
+            name=f"{club} (After)",
+            line=dict(color=col_hex, width=3.2, shape="spline", smoothing=0.4),
+            marker=dict(size=10, color=col_hex, symbol="square", line=dict(width=2, color="#FFFFFF")),
+            customdata=np.stack([[club]*4, b_vals, deltas, b_ranks, a_ranks], axis=-1),
+            hovertemplate=(
+                "<b>%{customdata[0]} — After (%{x})</b><br>"
+                "Score: %{customdata[1]:,.1f} ➔ <b>%{y:,.1f} pts</b> (<b>%{customdata[2]:+.1f}</b>)<br>"
+                "Rank: #%{customdata[3]} ➔ <b>#%{customdata[4]}</b>"
+                "<extra></extra>"
+            ),
+        ))
+
+    _apply_base_layout(
+        fig,
+        title="Simulated Best 18 Trajectory — Before vs. After",
+        subtitle="Dashed line = pre-trade baseline · Solid line = post-trade re-optimized Best 18",
+        height=440,
+        x_title="",
+        y_title="Projected Best 18 Score",
+    )
+    fig.update_layout(
+        legend=dict(
+            orientation="h", yanchor="top", y=-0.12, xanchor="center", x=0.5,
+            bgcolor="rgba(255,255,255,0.9)", font=dict(size=11, color="#334155"),
+        ),
+        margin=dict(l=58, r=28, t=72, b=78),
+    )
+    fig.update_xaxes(showgrid=False)
+    fig.update_yaxes(tickformat=",d")
+    return fig
+
+def build_player_compare_fig(cmp_df: pd.DataFrame, pos_baselines: dict) -> go.Figure:
+    yr_labels = ["Year 1", "Year 2", "Year 3", "Year 4"]
+    fig = go.Figure()
+
+    # Subtle reference curve for MID starter replacement level
+    rep_vals = [float(pos_baselines[y]["MID"]) for y in range(1, 5)]
+    fig.add_trace(go.Scatter(
+        x=yr_labels, y=rep_vals, mode="lines",
+        name="Starter Baseline (MID)",
+        line=dict(color="#CBD5E1", width=1.6, dash="dot"),
+        hovertemplate="MID Starter Baseline (%{x}): <b>%{y:.1f} pts</b><extra></extra>",
+    ))
+
+    for idx_p, (_, prow) in enumerate(cmp_df.iterrows()):
+        color = CURATED_PALETTE[idx_p % len(CURATED_PALETTE)]
+        ys = [float(prow[f"Proj_Y{y}"]) for y in range(1, 5)]
+        ages = [int(prow["age"]) + y for y in range(1, 5)]
+        fig.add_trace(go.Scatter(
+            x=yr_labels, y=ys, mode="lines+markers+text",
+            name=f"{prow['name']} (TV {float(prow['TV_Index']):.1f})",
+            text=[f"{v:.1f}" for v in ys],
+            textposition="top center",
+            textfont=dict(size=10.5, color=color, family=FONT_STACK),
+            line=dict(color=color, width=3.0, shape="spline", smoothing=0.45),
+            marker=dict(size=9, color=color, line=dict(width=2, color="#FFFFFF")),
+            customdata=np.stack([[prow["name"]]*4, ages, [prow["position"]]*4, [float(prow["TV_Index"])]*4], axis=-1),
+            hovertemplate=(
+                "<b>%{customdata[0]}</b> (%{x})<br>"
+                "Projected Avg: <b>%{y:.1f} pts</b><br>"
+                "Age in %{x}: <b>%{customdata[1]}</b> · %{customdata[2]}<br>"
+                "Trade Value: <b>%{customdata[3]:.1f} / 100</b>"
+                "<extra></extra>"
+            ),
+        ))
+
+    _apply_base_layout(
+        fig,
+        title="4-Year Projected Scoring Curves",
+        subtitle="Projected fantasy average per season vs. league starter replacement baseline",
+        height=420,
+        x_title="",
+        y_title="Projected Fantasy Average",
+    )
+    fig.update_layout(
+        legend=dict(
+            orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1.0,
+            bgcolor="rgba(255,255,255,0.85)", font=dict(size=11, color="#334155"),
+        )
+    )
+    fig.update_xaxes(showgrid=False)
+    return fig
+
+def build_balance_bar_fig(tot_a: float, tot_b: float) -> go.Figure:
+    total_both = max(tot_a + tot_b, 1.0)
+    share_a = tot_a / total_both * 100.0
+    share_b = tot_b / total_both * 100.0
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        y=["Split"], x=[share_a], orientation="h", name="Package A",
+        marker=dict(color="#2563EB", line=dict(width=0)),
+        text=[f"<b>A · {tot_a:.1f} TV ({share_a:.0f}%)</b>" if share_a >= 16 else f"{share_a:.0f}%"],
+        textposition="inside", insidetextanchor="middle",
+        textfont=dict(color="#FFFFFF", size=12.5, family=FONT_STACK),
+        hovertemplate=f"<b>Package A</b>: {tot_a:.1f} TV ({share_a:.1f}%)<extra></extra>",
+        showlegend=False,
+    ))
+    fig.add_trace(go.Bar(
+        y=["Split"], x=[share_b], orientation="h", name="Package B",
+        marker=dict(color="#059669", line=dict(width=0)),
+        text=[f"<b>B · {tot_b:.1f} TV ({share_b:.0f}%)</b>" if share_b >= 16 else f"{share_b:.0f}%"],
+        textposition="inside", insidetextanchor="middle",
+        textfont=dict(color="#FFFFFF", size=12.5, family=FONT_STACK),
+        hovertemplate=f"<b>Package B</b>: {tot_b:.1f} TV ({share_b:.1f}%)<extra></extra>",
+        showlegend=False,
+    ))
+    fig.add_vline(x=50, line=dict(color="#FFFFFF", width=2.5, dash="dash"))
+    fig.update_layout(
+        barmode="stack",
+        height=88,
+        margin=dict(l=4, r=4, t=12, b=16),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        xaxis=dict(range=[0, 100], visible=False),
+        yaxis=dict(visible=False),
+        hoverlabel=dict(bgcolor="#0F172A", font=dict(color="#FFFFFF", family=FONT_STACK, size=12)),
+    )
+    return fig
 
 # ==========================================
 # OPTIMIZATION & TRADE VALUE ALGORITHMS
@@ -847,9 +1744,14 @@ with st.sidebar:
             st.rerun()
         else:
             st.info(f"Ready: **{uploaded_file.name}**")
+            sync_positions = st.checkbox(
+                "Update positions / DPPs from CSV",
+                value=True,
+                help="Updates player positions and DPP additions from the CSV while keeping all saved Y1–Y4 projections.",
+            )
             if st.button("🔄 Sync Roster (Keep Saved Projections)", type="primary", width="stretch"):
                 synced_df, changelog = sync_roster_with_saved(
-                    st.session_state["master_df"], raw_incoming, get_multiplier
+                    st.session_state["master_df"], raw_incoming, get_multiplier, update_positions=sync_positions
                 )
                 st.session_state["master_df"] = synced_df
                 st.session_state["last_sync_log"] = changelog
@@ -862,16 +1764,24 @@ with st.sidebar:
                     save_draft_ledger(st.session_state["draft_ledger"])
 
                 moved = changelog["moved_ids"]
-                if moved:
+                pos_map = changelog.get("pos_changed_map", {})
+                if moved or pos_map:
                     overrides = cfg.get("manual_starter_overrides", {})
+                    overrides_changed = False
                     for key in list(overrides.keys()):
                         for pid in list(overrides[key].keys()):
+                            slot = overrides[key][pid]
                             if pid in moved:
                                 del overrides[key][pid]
-                    save_settings(cfg)
+                                overrides_changed = True
+                            elif pid in pos_map and slot in ("DEF", "MID", "RUC", "FWD") and not is_elig(pos_map[pid], slot):
+                                del overrides[key][pid]
+                                overrides_changed = True
+                    if overrides_changed:
+                        save_settings(cfg)
 
                 save_projections(synced_df)
-                st.toast("Roster synced! All saved projections preserved.")
+                st.toast("Roster & positions synced! All saved projections preserved.")
                 st.rerun()
 
             if is_backup_csv(raw_incoming):
@@ -894,27 +1804,31 @@ if st.session_state["master_df"].empty:
 # Show Sync Changelog after a roster sync
 if st.session_state["last_sync_log"] is not None:
     log = st.session_state["last_sync_log"]
-    total_changes = sum(len(log[k]) for k in ["trades", "fa_signings", "delistings", "new_players", "removed_players"])
-    with st.expander(f"🔄 Last Roster Sync Summary ({total_changes} movements detected)", expanded=True):
+    change_keys = ["trades", "fa_signings", "delistings", "position_changes", "new_players", "removed_players"]
+    total_changes = sum(len(log.get(k, [])) for k in change_keys)
+    with st.expander(f"🔄 Last Roster Sync Summary ({total_changes} changes detected)", expanded=True):
         if total_changes == 0:
-            st.success("No team list changes detected — all rosters match your saved file.")
+            st.success("No roster or position changes detected — everything matches your saved database.")
         else:
             c1, c2 = st.columns(2)
             with c1:
-                if log["trades"]:
+                if log.get("trades"):
                     st.markdown("**🔁 Trades**")
                     for item in log["trades"]: st.markdown(f"- {item}")
-                if log["fa_signings"]:
+                if log.get("fa_signings"):
                     st.markdown("**✍️ Free Agent Signings / Drafted**")
                     for item in log["fa_signings"]: st.markdown(f"- {item}")
-                if log["new_players"]:
+                if log.get("new_players"):
                     st.markdown("**🆕 Brand-New Players Added**")
                     for item in log["new_players"]: st.markdown(f"- {item}")
             with c2:
-                if log["delistings"]:
+                if log.get("position_changes"):
+                    st.markdown("**📍 Position / DPP Updates**")
+                    for item in log["position_changes"]: st.markdown(f"- {item}")
+                if log.get("delistings"):
                     st.markdown("**📤 Delistings to Free Agency**")
                     for item in log["delistings"]: st.markdown(f"- {item}")
-                if log["removed_players"]:
+                if log.get("removed_players"):
                     st.markdown("**🏁 Removed / Retired Players**")
                     for item in log["removed_players"]: st.markdown(f"- {item}")
         if st.button("Dismiss Sync Summary"):
@@ -984,118 +1898,54 @@ with tab1:
         "Year 1", "Year 2", "Year 3", "Year 4", "Migration (Y1➔Y4)", "4-Yr Trajectory"
     ])
 
-    def plot_matrix(year_idx):
-        fig, ax = setup_sleek_plot()
-        x, y = res_df[f"Y{year_idx}_Age"], res_df[f"Y{year_idx}_Score"]
-        x_pad = max((x.max() - x.min()) * 0.05, 0.3)
-        y_pad = max((y.max() - y.min()) * 0.06, 15)
-
-        ax.text(x.min(), y.max() + y_pad * 0.3, "YOUTH POWERHOUSES", fontsize=9, color="#10B981", fontweight="bold", alpha=0.9)
-        ax.text(x.max(), y.max() + y_pad * 0.3, "WIN-NOW VETERANS", fontsize=9, color="#F59E0B", fontweight="bold", alpha=0.9, ha="right")
-        ax.text(x.min(), y.min() - y_pad * 0.3, "REBUILDING SQUADS", fontsize=9, color="#8B5CF6", fontweight="bold", alpha=0.9)
-        ax.text(x.max(), y.min() - y_pad * 0.3, "AGING CONCERNS", fontsize=9, color="#EF4444", fontweight="bold", alpha=0.9, ha="right")
-
-        ax.scatter(x, y, s=150, c="#3B82F6", edgecolors="#1E3A8A", linewidth=1.5, zorder=3)
-        ax.axvline(x.mean(), color="#94A3B8", linestyle="--", alpha=0.6, zorder=1)
-        ax.axhline(y.mean(), color="#94A3B8", linestyle="--", alpha=0.6, zorder=1)
-
-        bbox_props = dict(boxstyle="round,pad=0.28", fc="#FFFFFF", ec="#CBD5E1", alpha=0.85)
-        for _, row in res_df.iterrows():
-            ax.annotate(
-                row["Team"],
-                (row[f"Y{year_idx}_Age"], row[f"Y{year_idx}_Score"]),
-                xytext=(8, 4), textcoords="offset points", fontsize=8, color="#334155", bbox=bbox_props, zorder=4
-            )
-
-        ax.set_xlim(x.min() - x_pad, x.max() + x_pad * 2.2)
-        ax.set_ylim(y.min() - y_pad, y.max() + y_pad)
-        ax.set_title(f"Year {year_idx} Contention Matrix", fontsize=14, fontweight="bold", color="#0F172A", pad=14)
-        ax.set_xlabel(f"Average Age (Starting 18) — Year {year_idx}", fontsize=10, color="#475569", labelpad=8)
-        ax.set_ylabel("Projected Best 18 Score", fontsize=10, color="#475569", labelpad=8)
-        return fig
+    default_focus = "PittsBURGE Steelers" if "PittsBURGE Steelers" in all_teams else all_teams[0]
 
     for tab_m, yr_i in [(mat_y1, 1), (mat_y2, 2), (mat_y3, 3), (mat_y4, 4)]:
         with tab_m:
-            fig_m = plot_matrix(yr_i)
-            st.pyplot(fig_m, width="stretch")
-            plt.close(fig_m)
+            fig_m = build_contention_matrix_fig(res_df, yr_i, focus_team=default_focus)
+            st.plotly_chart(fig_m, width="stretch", config=PLOTLY_CONFIG, theme=None)
 
     with mat_mig:
-        default_hl = ["PittsBURGE Steelers"] if "PittsBURGE Steelers" in all_teams else all_teams[:1]
-        hl_teams = st.multiselect("Highlight Team Trajectories:", all_teams, default=default_hl)
-
-        fig_mig, ax_mig = setup_sleek_plot()
-        x_m, y_m = res_df["Y1_Age"].mean(), res_df["Y1_Score"].mean()
-        ax_mig.axvline(x_m, color="#94A3B8", linestyle="--", alpha=0.5)
-        ax_mig.axhline(y_m, color="#94A3B8", linestyle="--", alpha=0.5)
-
-        palette = ["#2563EB", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899"]
-        color_idx = 0
-        for _, row in res_df.iterrows():
-            t = row["Team"]
-            is_hl = (t in hl_teams) or (len(hl_teams) == 0)
-            if is_hl:
-                color = palette[color_idx % len(palette)]
-                color_idx += 1
-                alpha, lw = 0.95, 2.5
-            else:
-                color = "#94A3B8"
-                alpha, lw = 0.2, 1.0
-
-            x1, y1, x4, y4 = row["Y1_Age"], row["Y1_Score"], row["Y4_Age"], row["Y4_Score"]
-            ax_mig.annotate(
-                "", xy=(x4, y4), xytext=(x1, y1),
-                arrowprops=dict(arrowstyle="->,head_width=0.4,head_length=0.6", color=color, lw=lw, alpha=alpha)
-            )
-            ax_mig.scatter([x1], [y1], color=color, alpha=alpha, s=55, edgecolors="#FFFFFF", linewidth=1.2, zorder=3)
-            ax_mig.scatter([x4], [y4], color=color, alpha=alpha, s=90, marker="s", edgecolors="#FFFFFF", linewidth=1.2, zorder=3)
-
-            if is_hl:
-                ax_mig.text(x1, y1 - 14, f"{t} (Y1)", fontsize=8, color="#64748B", ha="center")
-                ax_mig.text(x4, y4 + 12, f"{t} (Y4)", fontsize=9, color="#0F172A", fontweight="bold", ha="center")
-
-        ax_mig.plot([], [], marker="o", color="#64748B", ls="", label="Year 1 Start")
-        ax_mig.plot([], [], marker="s", color="#64748B", ls="", label="Year 4 Projected")
-        ax_mig.legend(loc="lower right", frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1", fontsize=9)
-        ax_mig.set_title("Window Migration Matrix (Year 1 ➔ Year 4)", fontsize=14, fontweight="bold", color="#0F172A", pad=14)
-        ax_mig.set_xlabel("Average Age (Starting 18)", fontsize=10, color="#475569")
-        ax_mig.set_ylabel("Projected Best 18 Score", fontsize=10, color="#475569")
-        st.pyplot(fig_mig, width="stretch")
-        plt.close(fig_mig)
+        default_hl = [default_focus] if default_focus in all_teams else all_teams[:1]
+        hl_teams = st.multiselect("Highlight Team Trajectories:", all_teams, default=default_hl, key="mig_hl_teams")
+        fig_mig = build_migration_matrix_fig(res_df, hl_teams)
+        st.plotly_chart(fig_mig, width="stretch", config=PLOTLY_CONFIG, theme=None)
 
     with mat_traj:
-        fig_tr, ax_tr = setup_sleek_plot()
-        years = ["Year 1", "Year 2", "Year 3", "Year 4"]
-        for _, row in res_df.iterrows():
-            scores = [row[f"Y{y}_Score"] for y in range(1, 5)]
-            if row["Team"] == "PittsBURGE Steelers":
-                ax_tr.plot(years, scores, marker="o", label=row["Team"], linewidth=3.0, color="#2563EB", zorder=5)
-            else:
-                ax_tr.plot(years, scores, marker="o", label=row["Team"], alpha=0.45, linewidth=1.4)
-        ax_tr.set_title("4-Year Best 18 Score Trajectory", fontsize=14, fontweight="bold", color="#0F172A", pad=14)
-        ax_tr.set_ylabel("Projected Best 18 Score", fontsize=10, color="#475569")
-        ax_tr.legend(bbox_to_anchor=(1.02, 1), loc="upper left", frameon=True, facecolor="#FFFFFF", edgecolor="#E2E8F0", fontsize=8)
-        st.pyplot(fig_tr, width="stretch")
-        plt.close(fig_tr)
+        top_y1 = res_df.sort_values("Y1_Score", ascending=False)["Team"].head(2).tolist()
+        top_y4 = res_df.sort_values("Y4_Score", ascending=False)["Team"].head(2).tolist()
+        default_spot = list(dict.fromkeys([default_focus] + top_y1 + top_y4))[:4]
+        spotlight_teams = st.multiselect(
+            "Spotlight Clubs (remaining clubs shown in muted grey):",
+            all_teams,
+            default=default_spot,
+            key="traj_spotlight",
+        )
+        fig_tr = build_trajectory_fig(res_df, spotlight_teams)
+        st.plotly_chart(fig_tr, width="stretch", config=PLOTLY_CONFIG, theme=None)
 
     st.markdown("### 🏆 Projected Ladder & Total Dynasty Value")
     ladder_display = res_df[
         ["Team", "Total_TV", "Y1_Rank", "Y1_Score", "Y2_Rank", "Y2_Score", "Y3_Rank", "Y3_Score", "Y4_Rank", "Y4_Score"]
     ].sort_values("Y1_Rank")
+    max_tv_team = max(float(ladder_display["Total_TV"].max()), 1.0)
     st.dataframe(
         ladder_display,
         hide_index=True,
         width="stretch",
         column_config={
-            "Total_TV": st.column_config.NumberColumn("Asset TV", format="%.1f", help="Combined Trade Value of all players + owned draft picks"),
+            "Total_TV": st.column_config.ProgressColumn(
+                "Asset TV", format="%.1f", min_value=0.0, max_value=max_tv_team,
+                help="Combined Trade Value of all players + owned draft picks",
+            ),
             "Y1_Score": st.column_config.NumberColumn("Y1 Pts", format="%.1f"),
             "Y2_Score": st.column_config.NumberColumn("Y2 Pts", format="%.1f"),
             "Y3_Score": st.column_config.NumberColumn("Y3 Pts", format="%.1f"),
             "Y4_Score": st.column_config.NumberColumn("Y4 Pts", format="%.1f"),
-            "Y1_Rank": st.column_config.NumberColumn("Y1 #"),
-            "Y2_Rank": st.column_config.NumberColumn("Y2 #"),
-            "Y3_Rank": st.column_config.NumberColumn("Y3 #"),
-            "Y4_Rank": st.column_config.NumberColumn("Y4 #"),
+            "Y1_Rank": st.column_config.NumberColumn("Y1 #", width="small"),
+            "Y2_Rank": st.column_config.NumberColumn("Y2 #", width="small"),
+            "Y3_Rank": st.column_config.NumberColumn("Y3 #", width="small"),
+            "Y4_Rank": st.column_config.NumberColumn("Y4 #", width="small"),
         },
     )
 
@@ -1142,24 +1992,63 @@ with tab2:
 
     st.markdown(f"### 🏟️ {selected_team} — {view_year} Starting Lineup")
 
-    def render_position_card(title, data, color, target_count):
-        with st.container(border=True):
-            st.markdown(f"<h5 style='color:{color}; margin-bottom:4px;'>{title} ({len(data)}/{target_count})</h5>", unsafe_allow_html=True)
-            if data.empty:
-                st.caption("No players assigned.")
-            for _, p in data.sort_values(view_col, ascending=False).iterrows():
-                star_icon = "🌟 " if float(p[view_col]) >= 95 else ""
-                lock_icon = " 🔒" if bool(p.get("Custom_Lock", False)) else ""
-                st.markdown(f"**{float(p[view_col]):.1f}** • {star_icon}{p['name']}{lock_icon}")
+    def render_position_card(title, data, color, soft_bg, target_count):
+        sorted_pos = data.sort_values(view_col, ascending=False)
+        line_total = float(sorted_pos[view_col].sum()) if not sorted_pos.empty else 0.0
+        line_avg = float(sorted_pos[view_col].mean()) if not sorted_pos.empty else 0.0
+
+        rows_html = ""
+        if sorted_pos.empty:
+            rows_html = "<div style='color:#94A3B8; font-size:0.82rem; padding:6px 0;'>No players assigned.</div>"
+        else:
+            for _, p in sorted_pos.iterrows():
+                sc = float(p[view_col])
+                is_elite = sc >= 95.0
+                star = "★ " if is_elite else ""
+                lock = " 🔒" if bool(p.get("Custom_Lock", False)) else ""
+                pos_str = str(p.get("position", ""))
+                dpp_badge = f"<span class='tm-dpp'>{pos_str}</span>" if "/" in pos_str else ""
+                sc_cls = "tm-score tm-score-elite" if is_elite else "tm-score"
+                rows_html += (
+                    f"<div class='tm-row'>"
+                    f"<span class='tm-name'>{star}{p['name']}{lock}{dpp_badge}</span>"
+                    f"<span class='{sc_cls}'>{sc:.1f}</span>"
+                    f"</div>"
+                )
+
+        card_html = (
+            f"<div class='tm-card' style='border-top: 3px solid {color};'>"
+            f"<div class='tm-card-hdr'>"
+            f"<span class='tm-card-title' style='color:{color};'>{title}</span>"
+            f"<span class='tm-card-count' style='background:{soft_bg}; color:{color};'>{len(sorted_pos)}/{target_count}</span>"
+            f"</div>"
+            f"{rows_html}"
+            f"<div class='tm-card-ftr'>"
+            f"<span>Total: {line_total:.1f}</span>"
+            f"<span>Avg: {line_avg:.1f}</span>"
+            f"</div>"
+            f"</div>"
+        )
+        st.markdown(card_html, unsafe_allow_html=True)
 
     f_cols = st.columns(4)
-    with f_cols[0]: render_position_card("DEFENDERS", starters[starters["Starter_Pos"] == "DEF"], "#3B82F6", 5)
-    with f_cols[1]: render_position_card("MIDFIELDERS", starters[starters["Starter_Pos"] == "MID"], "#10B981", 7)
-    with f_cols[2]: render_position_card("RUCKS", starters[starters["Starter_Pos"] == "RUC"], "#8B5CF6", 1)
-    with f_cols[3]: render_position_card("FORWARDS", starters[starters["Starter_Pos"] == "FWD"], "#EF4444", 5)
+    with f_cols[0]: render_position_card("DEFENDERS", starters[starters["Starter_Pos"] == "DEF"], "#2563EB", "#EFF6FF", 5)
+    with f_cols[1]: render_position_card("MIDFIELDERS", starters[starters["Starter_Pos"] == "MID"], "#059669", "#ECFDF5", 7)
+    with f_cols[2]: render_position_card("RUCKS", starters[starters["Starter_Pos"] == "RUC"], "#7C3AED", "#F5F3FF", 1)
+    with f_cols[3]: render_position_card("FORWARDS", starters[starters["Starter_Pos"] == "FWD"], "#DC2626", "#FEF2F2", 5)
 
-    bench_str = ", ".join([f"{p['name']} ({float(p[view_col]):.1f})" for _, p in bench.iterrows()])
-    st.caption(f"**Top Bench:** {bench_str if bench_str else 'None'}")
+    if not bench.empty:
+        chips_html = "".join(
+            f"<span class='tm-bench-chip'>{p['name']} <b>{float(p[view_col]):.1f}</b></span>"
+            for _, p in bench.iterrows()
+        )
+        st.markdown(
+            f"<div class='tm-bench-wrap'><span class='tm-bench-lbl'>Top Bench</span>{chips_html}</div>",
+            unsafe_allow_html=True,
+        )
+
+    fig_pos_str = build_positional_strength_fig(starters, baseline_lineups, selected_team, year_num)
+    st.plotly_chart(fig_pos_str, width="stretch", config=PLOTLY_CONFIG, theme=None)
 
     with st.expander(f"🛠️ {selected_team} Draft Assets (Auto-Saved)", expanded=False):
         team_draft_mask = st.session_state["draft_ledger"]["Team"] == selected_team
@@ -1443,26 +2332,8 @@ with tab3:
                 st.dataframe(pd.DataFrame(yr_rows), hide_index=True, width="stretch")
 
         # --- 3. BEFORE VS AFTER TRAJECTORY CHART ---
-        st.markdown("### 📈 Before vs. After Trajectory Comparison")
-        fig_sim, ax_sim = setup_sleek_plot(figsize=(10, 4.6))
-        years_lbl = ["Year 1", "Year 2", "Year 3", "Year 4"]
-
-        for club in involved_clubs:
-            col_hex = club_colors[club]
-            b_r = res_df[res_df["Team"] == club].iloc[0]
-            a_r = after_res_df[after_res_df["Team"] == club].iloc[0]
-            b_vals = [float(b_r[f"Y{y}_Score"]) for y in range(1, 5)]
-            a_vals = [float(a_r[f"Y{y}_Score"]) for y in range(1, 5)]
-
-            ax_sim.plot(years_lbl, b_vals, linestyle="--", marker="o", color=col_hex, alpha=0.4, linewidth=1.6, label=f"{club} (Before)")
-            ax_sim.plot(years_lbl, a_vals, linestyle="-", marker="s", color=col_hex, alpha=0.95, linewidth=2.8, label=f"{club} (After)")
-            ax_sim.fill_between(years_lbl, b_vals, a_vals, color=col_hex, alpha=0.07)
-
-        ax_sim.set_title("Simulated Best 18 Score Trajectory (Dashed = Before, Solid = After)", fontsize=13, fontweight="bold", color="#0F172A", pad=12)
-        ax_sim.set_ylabel("Projected Best 18 Score", fontsize=10, color="#475569")
-        ax_sim.legend(loc="best", frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1", fontsize=8, ncol=len(involved_clubs))
-        st.pyplot(fig_sim, width="stretch")
-        plt.close(fig_sim)
+        fig_sim = build_trade_sim_fig(res_df, after_res_df, involved_clubs, club_colors)
+        st.plotly_chart(fig_sim, width="stretch", config=PLOTLY_CONFIG, theme=None)
 
         # --- 4. BEST 18 LINEUP CHANGES ---
         st.markdown("### 🔍 Best 18 Lineup Changes")
@@ -1578,19 +2449,8 @@ with tab4:
                         st.caption(f"4-Yr Avg: **{avg_4yr:.1f}** pts/gm")
 
             # 4-Year Projection Curve Comparison
-            fig_cmp, ax_cmp = setup_sleek_plot(figsize=(9.5, 4.4))
-            yr_labels = ["Year 1", "Year 2", "Year 3", "Year 4"]
-            for idx_p, (_, prow) in enumerate(cmp_df.iterrows()):
-                ys = [float(prow[f"Proj_Y{y}"]) for y in range(1, 5)]
-                ax_cmp.plot(yr_labels, ys, marker="o", linewidth=2.8, color=cmp_palette[idx_p], label=f"{prow['name']} (TV {float(prow['TV_Index']):.1f})")
-                for xi, yv in enumerate(ys):
-                    ax_cmp.annotate(f"{yv:.1f}", (xi, yv), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=8, color=cmp_palette[idx_p], fontweight="bold")
-
-            ax_cmp.set_title("4-Year Projected Scoring Trajectory", fontsize=13, fontweight="bold", color="#0F172A", pad=12)
-            ax_cmp.set_ylabel("Projected Fantasy Average", fontsize=10, color="#475569")
-            ax_cmp.legend(loc="best", frameon=True, facecolor="#FFFFFF", edgecolor="#CBD5E1", fontsize=9)
-            st.pyplot(fig_cmp, width="stretch")
-            plt.close(fig_cmp)
+            fig_cmp = build_player_compare_fig(cmp_df, pos_baselines)
+            st.plotly_chart(fig_cmp, width="stretch", config=PLOTLY_CONFIG, theme=None)
 
             # Side-by-side table
             cmp_tbl = cmp_df[["Overall_Rank", "name", "owner", "position", "age", "TV_Index", "Proj_Y1", "Proj_Y2", "Proj_Y3", "Proj_Y4"]].copy()
@@ -1654,20 +2514,8 @@ with tab4:
             v3.metric("Verdict", verdict, delta=f"{pct_diff:.1f}% gap")
 
             # Visual Balance Bar
-            fig_bar, ax_bar = plt.subplots(figsize=(9, 1.3), facecolor="#FFFFFF")
-            ax_bar.set_facecolor("#FFFFFF")
-            total_both = max(tot_a + tot_b, 1.0)
-            share_a = tot_a / total_both * 100.0
-            share_b = tot_b / total_both * 100.0
-            ax_bar.barh([0], [share_a], color="#2563EB", height=0.55)
-            ax_bar.barh([0], [share_b], left=[share_a], color="#10B981", height=0.55)
-            ax_bar.axvline(50, color="#FFFFFF", linestyle="--", linewidth=2)
-            ax_bar.text(share_a / 2, 0, f"A: {tot_a:.1f} ({share_a:.0f}%)", va="center", ha="center", color="white", fontweight="bold", fontsize=10)
-            ax_bar.text(share_a + share_b / 2, 0, f"B: {tot_b:.1f} ({share_b:.0f}%)", va="center", ha="center", color="white", fontweight="bold", fontsize=10)
-            ax_bar.set_xlim(0, 100)
-            ax_bar.axis("off")
-            st.pyplot(fig_bar, width="stretch")
-            plt.close(fig_bar)
+            fig_bar = build_balance_bar_fig(tot_a, tot_b)
+            st.plotly_chart(fig_bar, width="stretch", config=PLOTLY_STATIC_CONFIG, theme=None)
 
             bd_a, bd_b = st.columns(2)
             with bd_a:
