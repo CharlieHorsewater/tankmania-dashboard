@@ -715,6 +715,9 @@ if "draft_ledger" not in st.session_state:
 if "last_sync_log" not in st.session_state:
     st.session_state["last_sync_log"] = None
 
+if "_ed_ver" not in st.session_state:
+    st.session_state["_ed_ver"] = 0
+
 # ==========================================
 # INTERACTIVE PLOTLY VISUALIZATION ENGINE
 # ==========================================
@@ -1610,6 +1613,7 @@ with st.sidebar:
                 st.session_state["settings"] = load_settings()
                 st.session_state["master_df"] = load_projections()
                 st.session_state["draft_ledger"] = load_draft_ledger()
+                st.session_state["_ed_ver"] += 1
                 st.toast("Synced latest data from Google Sheet!")
                 st.rerun()
         with sc2:
@@ -1698,6 +1702,7 @@ with st.sidebar:
                 df_upd.at[idx, "Proj_Y4"] = y4
             st.session_state["master_df"] = df_upd
             save_projections(df_upd)
+            st.session_state["_ed_ver"] += 1
             st.toast(f"Recalculated {int(unlocked_mask.sum())} unlocked players & saved!")
             st.rerun()
 
@@ -1728,6 +1733,7 @@ with st.sidebar:
                 d_imp = coerce_draft_df(raw_incoming)
                 st.session_state["draft_ledger"] = d_imp
                 save_draft_ledger(d_imp)
+                st.session_state["_ed_ver"] += 1
                 st.toast("Draft ledger imported & saved!")
                 st.rerun()
         elif "owner" not in raw_incoming.columns or "name" not in raw_incoming.columns:
@@ -1781,6 +1787,7 @@ with st.sidebar:
                         save_settings(cfg)
 
                 save_projections(synced_df)
+                st.session_state["_ed_ver"] += 1
                 st.toast("Roster & positions synced! All saved projections preserved.")
                 st.rerun()
 
@@ -1789,6 +1796,7 @@ with st.sidebar:
                     restored = init_projections_from_csv(raw_incoming, get_multiplier)
                     st.session_state["master_df"] = restored
                     save_projections(restored)
+                    st.session_state["_ed_ver"] += 1
                     st.toast("Backup projections restored!")
                     st.rerun()
 
@@ -2053,17 +2061,21 @@ with tab2:
     with st.expander(f"🛠️ {selected_team} Draft Assets (Auto-Saved)", expanded=False):
         team_draft_mask = st.session_state["draft_ledger"]["Team"] == selected_team
         team_draft_df = st.session_state["draft_ledger"][team_draft_mask].reset_index(drop=True)
+        draft_ed_key = f"draft_ed_{selected_team}_v{st.session_state['_ed_ver']}"
         edited_team_draft = st.data_editor(
             team_draft_df,
             hide_index=True,
             width="stretch",
             disabled=["Team"],
-            key=f"draft_ed_{selected_team}",
+            key=draft_ed_key,
         )
-        if not edited_team_draft.equals(team_draft_df):
-            st.session_state["draft_ledger"].loc[team_draft_mask, edited_team_draft.columns] = edited_team_draft.values
-            save_draft_ledger(st.session_state["draft_ledger"])
-            st.toast("Draft picks saved!")
+        draft_edits = st.session_state.get(draft_ed_key, {}).get("edited_rows", {})
+        if draft_edits:
+            if not edited_team_draft.equals(team_draft_df):
+                st.session_state["draft_ledger"].loc[team_draft_mask, edited_team_draft.columns] = edited_team_draft.values
+                save_draft_ledger(st.session_state["draft_ledger"])
+                st.toast("Draft picks saved!")
+            st.session_state["_ed_ver"] += 1
             st.rerun()
 
     st.markdown("### 📝 Roster Projections & Position Editor")
@@ -2077,6 +2089,7 @@ with tab2:
         .reset_index(drop=True)
     )
 
+    roster_ed_key = f"roster_ed_{selected_team}_{view_year}_{auto_optimize}_v{st.session_state['_ed_ver']}"
     edited_team = st.data_editor(
         editor_source,
         hide_index=True,
@@ -2098,52 +2111,102 @@ with tab2:
             "Custom_Lock": st.column_config.CheckboxColumn("🔒 Lock", help="Locked players keep their saved projections if you re-apply age sliders."),
         },
         disabled=["Starter_Pos"] if auto_optimize else [],
-        key=f"roster_ed_{selected_team}_{view_year}_{auto_optimize}",
+        key=roster_ed_key,
     )
 
-    changes_made = False
-    manual_changes = False
-    master_ref = st.session_state["master_df"]
+    roster_edits = st.session_state.get(roster_ed_key, {}).get("edited_rows", {})
+    if roster_edits:
+        changes_made = False
+        manual_changes = False
+        pick_edit_attempted = False
+        master_ref = st.session_state["master_df"].copy()
 
-    for i in range(len(edited_team)):
-        old_r = editor_source.iloc[i]
-        new_r = edited_team.iloc[i]
-        pid = new_r["player_id"]
+        for row_idx_raw, col_changes in roster_edits.items():
+            row_idx = int(row_idx_raw)
+            if row_idx < 0 or row_idx >= len(editor_source):
+                continue
+            old_r = editor_source.iloc[row_idx]
+            pid = old_r["player_id"]
 
-        if not auto_optimize and old_r["Starter_Pos"] != new_r["Starter_Pos"]:
-            cfg.setdefault("manual_starter_overrides", {}).setdefault(override_key, {})[pid] = new_r["Starter_Pos"]
-            manual_changes = True
+            if not auto_optimize and "Starter_Pos" in col_changes and col_changes["Starter_Pos"] is not None:
+                new_slot = str(col_changes["Starter_Pos"]).strip()
+                if new_slot != str(old_r["Starter_Pos"]).strip():
+                    cfg.setdefault("manual_starter_overrides", {}).setdefault(override_key, {})[pid] = new_slot
+                    manual_changes = True
 
-        if not bool(old_r["Is_Pick"]):
-            proj_changed = any(
-                round(float(old_r[c]), 1) != round(float(new_r[c]), 1)
-                for c in ["Proj_Y1", "Proj_Y2", "Proj_Y3", "Proj_Y4"]
-            )
-            pos_changed = str(old_r["position"]).strip() != str(new_r["position"]).strip()
-            lock_changed = bool(old_r["Custom_Lock"]) != bool(new_r["Custom_Lock"])
+            if bool(old_r["Is_Pick"]):
+                if any(c in col_changes for c in ["position", "Proj_Y1", "Proj_Y2", "Proj_Y3", "Proj_Y4", "Custom_Lock"]):
+                    pick_edit_attempted = True
+                continue
 
-            if proj_changed or pos_changed or lock_changed:
-                mask = master_ref["player_id"] == pid
-                master_ref.loc[mask, "position"] = str(new_r["position"]).strip().upper()
-                master_ref.loc[mask, "Proj_Y1"] = round(float(new_r["Proj_Y1"]), 1)
-                master_ref.loc[mask, "Proj_Y2"] = round(float(new_r["Proj_Y2"]), 1)
-                master_ref.loc[mask, "Proj_Y3"] = round(float(new_r["Proj_Y3"]), 1)
-                master_ref.loc[mask, "Proj_Y4"] = round(float(new_r["Proj_Y4"]), 1)
-                if lock_changed and not (proj_changed or pos_changed):
-                    master_ref.loc[mask, "Custom_Lock"] = bool(new_r["Custom_Lock"])
-                else:
-                    master_ref.loc[mask, "Custom_Lock"] = True
+            mask = master_ref["player_id"] == pid
+            if not mask.any():
+                continue
+
+            proj_or_pos_changed = False
+            lock_changed = False
+
+            if "position" in col_changes and col_changes["position"] is not None:
+                new_pos = str(col_changes["position"]).strip().upper()
+                if new_pos and new_pos != str(old_r["position"]).strip().upper():
+                    master_ref.loc[mask, "position"] = new_pos
+                    proj_or_pos_changed = True
+
+            for c in ["Proj_Y1", "Proj_Y2", "Proj_Y3", "Proj_Y4"]:
+                if c in col_changes and col_changes[c] is not None:
+                    new_val = round(float(col_changes[c]), 1)
+                    if new_val != round(float(old_r[c]), 1):
+                        master_ref.loc[mask, c] = new_val
+                        proj_or_pos_changed = True
+
+            if "Custom_Lock" in col_changes and col_changes["Custom_Lock"] is not None:
+                new_lock = bool(col_changes["Custom_Lock"])
+                if new_lock != bool(old_r["Custom_Lock"]):
+                    master_ref.loc[mask, "Custom_Lock"] = new_lock
+                    lock_changed = True
+
+            if proj_or_pos_changed:
+                master_ref.loc[mask, "Custom_Lock"] = True
+                changes_made = True
+            elif lock_changed:
                 changes_made = True
 
-    if changes_made:
-        st.session_state["master_df"] = master_ref
-        save_projections(master_ref)
-        st.toast("✅ Projections saved!")
-    if manual_changes:
-        save_settings(cfg)
-        st.toast("✅ Lineup override saved!")
-    if changes_made or manual_changes:
+        # Increment editor key version so stale row-position edits are discarded immediately on rerun
+        st.session_state["_ed_ver"] += 1
+        if changes_made:
+            st.session_state["master_df"] = master_ref
+            save_projections(master_ref)
+            st.toast("✅ Projections saved!")
+        if manual_changes:
+            save_settings(cfg)
+            st.toast("✅ Lineup override saved!")
+        if pick_edit_attempted and not changes_made and not manual_changes:
+            st.toast("Use the sidebar Rookie Base sliders to adjust draft pick projections.")
         st.rerun()
+
+    with st.expander(f"♻️ Reset {selected_team} Projections to Slider Defaults", expanded=False):
+        st.caption("Unlocks every player in this squad and recalculates Y1–Y4 from their base `projAvg` using the current sidebar age-curve sliders.")
+        confirm_sq_reset = st.checkbox(f"Confirm reset for {selected_team}", key=f"confirm_reset_{selected_team}")
+        if st.button(f"Reset {selected_team} to Defaults", disabled=not confirm_sq_reset, key=f"btn_reset_{selected_team}"):
+            df_rst = st.session_state["master_df"].copy()
+            sq_mask = df_rst["owner"] == selected_team
+            for idx in df_rst[sq_mask].index:
+                base = float(df_rst.at[idx, "projAvg"])
+                age = int(df_rst.at[idx, "age"])
+                y1 = round(base * get_multiplier(age + 1), 1)
+                y2 = round(y1 * get_multiplier(age + 2), 1)
+                y3 = round(y2 * get_multiplier(age + 3), 1)
+                y4 = round(y3 * get_multiplier(age + 4), 1)
+                df_rst.at[idx, "Proj_Y1"] = y1
+                df_rst.at[idx, "Proj_Y2"] = y2
+                df_rst.at[idx, "Proj_Y3"] = y3
+                df_rst.at[idx, "Proj_Y4"] = y4
+                df_rst.at[idx, "Custom_Lock"] = False
+            st.session_state["master_df"] = df_rst
+            save_projections(df_rst)
+            st.session_state["_ed_ver"] += 1
+            st.toast(f"Reset {selected_team} projections to slider defaults!")
+            st.rerun()
 
 # ------------------------------------------
 # TAB 3: TRADE SIMULATOR (2-TEAM & 3-TEAM)
@@ -2394,7 +2457,8 @@ with tab3:
 
                 save_projections(m_df)
                 save_draft_ledger(sim_ledger)
-                st.toast("✅ Trade applied and saved locally!")
+                st.session_state["_ed_ver"] += 1
+                st.toast(f"✅ Trade applied and saved to {STORAGE_LABEL}!")
                 st.rerun()
 
 # ------------------------------------------
@@ -2595,6 +2659,7 @@ with tab5:
         .reset_index(drop=True)
     )
 
+    pool_ed_key = f"pool_ed_{pool_filter}_{search_q}_v{st.session_state['_ed_ver']}"
     edited_pool = st.data_editor(
         pool_source,
         hide_index=True,
@@ -2613,38 +2678,55 @@ with tab5:
             "Proj_Y4": st.column_config.NumberColumn("Y4", format="%.1f", min_value=0.0, max_value=200.0, step=0.5),
             "Custom_Lock": st.column_config.CheckboxColumn("🔒 Lock"),
         },
-        key=f"pool_ed_{pool_filter}_{search_q}",
+        key=pool_ed_key,
     )
 
-    pool_changed = False
-    master_ref = st.session_state["master_df"]
-    for i in range(len(edited_pool)):
-        old_r = pool_source.iloc[i]
-        new_r = edited_pool.iloc[i]
-        pid = new_r["player_id"]
+    pool_edits = st.session_state.get(pool_ed_key, {}).get("edited_rows", {})
+    if pool_edits:
+        pool_changed = False
+        master_ref = st.session_state["master_df"].copy()
 
-        proj_changed = any(
-            round(float(old_r[c]), 1) != round(float(new_r[c]), 1)
-            for c in ["Proj_Y1", "Proj_Y2", "Proj_Y3", "Proj_Y4"]
-        )
-        pos_changed = str(old_r["position"]).strip() != str(new_r["position"]).strip()
-        lock_changed = bool(old_r["Custom_Lock"]) != bool(new_r["Custom_Lock"])
-
-        if proj_changed or pos_changed or lock_changed:
+        for row_idx_raw, col_changes in pool_edits.items():
+            row_idx = int(row_idx_raw)
+            if row_idx < 0 or row_idx >= len(pool_source):
+                continue
+            old_r = pool_source.iloc[row_idx]
+            pid = old_r["player_id"]
             mask = master_ref["player_id"] == pid
-            master_ref.loc[mask, "position"] = str(new_r["position"]).strip().upper()
-            master_ref.loc[mask, "Proj_Y1"] = round(float(new_r["Proj_Y1"]), 1)
-            master_ref.loc[mask, "Proj_Y2"] = round(float(new_r["Proj_Y2"]), 1)
-            master_ref.loc[mask, "Proj_Y3"] = round(float(new_r["Proj_Y3"]), 1)
-            master_ref.loc[mask, "Proj_Y4"] = round(float(new_r["Proj_Y4"]), 1)
-            if lock_changed and not (proj_changed or pos_changed):
-                master_ref.loc[mask, "Custom_Lock"] = bool(new_r["Custom_Lock"])
-            else:
-                master_ref.loc[mask, "Custom_Lock"] = True
-            pool_changed = True
+            if not mask.any():
+                continue
 
-    if pool_changed:
-        st.session_state["master_df"] = master_ref
-        save_projections(master_ref)
-        st.toast("✅ Saved Free Agent / Player projections!")
+            proj_or_pos_changed = False
+            lock_changed = False
+
+            if "position" in col_changes and col_changes["position"] is not None:
+                new_pos = str(col_changes["position"]).strip().upper()
+                if new_pos and new_pos != str(old_r["position"]).strip().upper():
+                    master_ref.loc[mask, "position"] = new_pos
+                    proj_or_pos_changed = True
+
+            for c in ["Proj_Y1", "Proj_Y2", "Proj_Y3", "Proj_Y4"]:
+                if c in col_changes and col_changes[c] is not None:
+                    new_val = round(float(col_changes[c]), 1)
+                    if new_val != round(float(old_r[c]), 1):
+                        master_ref.loc[mask, c] = new_val
+                        proj_or_pos_changed = True
+
+            if "Custom_Lock" in col_changes and col_changes["Custom_Lock"] is not None:
+                new_lock = bool(col_changes["Custom_Lock"])
+                if new_lock != bool(old_r["Custom_Lock"]):
+                    master_ref.loc[mask, "Custom_Lock"] = new_lock
+                    lock_changed = True
+
+            if proj_or_pos_changed:
+                master_ref.loc[mask, "Custom_Lock"] = True
+                pool_changed = True
+            elif lock_changed:
+                pool_changed = True
+
+        st.session_state["_ed_ver"] += 1
+        if pool_changed:
+            st.session_state["master_df"] = master_ref
+            save_projections(master_ref)
+            st.toast("✅ Saved Free Agent / Player projections!")
         st.rerun()
